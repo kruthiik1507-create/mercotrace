@@ -1,0 +1,12 @@
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+.venv/
+venv/
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

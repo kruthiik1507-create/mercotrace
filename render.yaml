@@ -1,0 +1,30 @@
+# Render Blueprint: New → Blueprint → pick this repo. Creates the database and the web service.
+databases:
+  - name: mercotrace-db
+    plan: free
+    databaseName: mercotrace
+    user: mercotrace
+
+services:
+  - type: web
+    name: mercotrace
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: DATABASE_URL
+        fromDatabase: { name: mercotrace-db, property: connectionString }
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ADMIN_USERNAME
+        value: admin
+      - key: ADMIN_PASSWORD
+        sync: false          # you type it in the Render dashboard when creating the service
+      - key: DEFAULT_MANDI_NAME
+        value: Main Mandi
+      - key: SEED_DEMO
+        value: "true"       # sample commodities + demo trader login; set to "false" for real use
+      - key: TIMEZONE
+        value: Asia/Kolkata

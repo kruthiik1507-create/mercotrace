@@ -1,0 +1,27 @@
+# Local full stack:  docker compose up --build   →  http://localhost:8000
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: mercotrace
+      POSTGRES_PASSWORD: mercotrace
+      POSTGRES_DB: mercotrace
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mercotrace"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    ports: ["8000:8000"]
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      ENVIRONMENT: production
+      DATABASE_URL: postgresql://mercotrace:mercotrace@db:5432/mercotrace
+      JWT_SECRET: ${JWT_SECRET:-change-this-local-compose-secret-to-something-random}
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin@12345}
+      DEFAULT_MANDI_NAME: Main Mandi
+volumes:
+  pgdata:

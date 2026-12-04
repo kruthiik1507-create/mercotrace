@@ -1,0 +1,70 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Backend URL baked into the APK (e.g. https://mercotrace.onrender.com/)"
+        required: false
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/android-apk.yml"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "MT_KEYSTORE_PASSWORD=$KS_PASS" >> "$GITHUB_ENV"
+            echo "MT_KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+            echo "MT_KEY_PASSWORD=$KEY_PASS" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret – signing with a temporary key. Installing a later build will require uninstalling this one first."
+            PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/release.jks" -alias mercotrace -keyalg RSA -keysize 2048 \
+              -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=Mercotrace, O=Mercotrace, C=IN"
+            echo "MT_KEYSTORE_PASSWORD=$PASS" >> "$GITHUB_ENV"
+            echo "MT_KEY_ALIAS=mercotrace" >> "$GITHUB_ENV"
+            echo "MT_KEY_PASSWORD=$PASS" >> "$GITHUB_ENV"
+          fi
+          echo "MT_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        env:
+          MT_API_BASE_URL: ${{ github.event.inputs.api_base_url || vars.API_BASE_URL }}
+          MT_VERSION_CODE: ${{ github.run_number }}
+        run: |
+          if [ -z "$MT_API_BASE_URL" ]; then
+            echo "::error::Set the repository variable API_BASE_URL (Settings → Secrets and variables → Actions → Variables) or pass api_base_url when running the workflow."
+            exit 1
+          fi
+          echo "Building against $MT_API_BASE_URL"
+          gradle -p android assembleRelease --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mercotrace-release-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error

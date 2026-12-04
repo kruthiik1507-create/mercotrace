@@ -68,7 +68,7 @@ class DashboardViewModel(private val session: Session) : ViewModel() {
     val ui = _ui.asStateFlow()
 
     init {
-        viewModelScope.launch { session.mandiId.distinctUntilChanged().collect { load() } }
+        viewModelScope.launch { session.mandiId.collect { load() } }
         viewModelScope.launch {
             session.changes.collect { c ->
                 if (c is Change.Dashboard || c is Change.All || c is Change.Users || c is Change.Commodities) load(silent = true)

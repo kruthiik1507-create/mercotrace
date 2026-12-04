@@ -57,7 +57,7 @@ class CommodityViewModel(private val session: Session) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            session.mandiId.distinctUntilChanged().collect {
+            session.mandiId.collect {
                 _ui.value = CommodityUi(loading = true, mandiId = it)
                 load()
             }
